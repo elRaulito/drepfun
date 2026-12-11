@@ -188,7 +188,10 @@ export default function RaulPage() {
 
     const assetMap = new Map<string, string>();
     assetMap.set('lovelace', '5000000');
-    const selectedUtxos = keepRelevant(assetMap, utxos);
+    // Never spend the UTXO holding the auth NFT: it must stay a reference input for the script
+    // to see it (Mesh drops a reference input that is also spent, and the script then fails).
+    const spendable = utxos.filter(u => !u.output.amount.some(a => a.unit === AUTH_NFT_ASSET));
+    const selectedUtxos = keepRelevant(assetMap, spendable);
 
     txBuilder
       .txInCollateral(

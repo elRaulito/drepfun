@@ -77,7 +77,10 @@ export default function VotePage() {
       const registrationFee = "100";
       const assetMap = new Map();
       assetMap.set("lovelace", registrationFee);
-      const selectedUtxos = keepRelevant(assetMap, utxos);
+      // Never spend the UTXO holding the auth NFT: it must stay a reference input for the script
+      // to see it (Mesh drops a reference input that is also spent, and the script then fails).
+      const spendable = utxos.filter(u => !u.output.amount.some(a => a.unit === '4523c5e21d409b81c95b45b0aea275b8ea1406e6cafea5583b9f8a5f000de14042756438383632'));
+      const selectedUtxos = keepRelevant(assetMap, spendable);
 
       const dRepId = drepId; // Assume slug contains the DRep ID
       const collateral = await selectedWallet.getCollateral();
