@@ -29,20 +29,17 @@ export interface KoiosProposal {
   proposal_type: string;
   deposit: string;
   expiration: number | null;
-  meta_url: string | null;
-  meta_hash: string | null;
-  meta_json: object | null;
 }
 
-// The proposal list (with inline metadata) is shared by the proposals and metadata routes.
-// Cache it per server instance so a page load costs one Koios call, not one per proposal.
+// Cache the proposal list per server instance. Metadata is deliberately not selected here:
+// it makes the response several MB, and Koios instances differ in how much of it they have synced.
 const CACHE_MS = 5 * 60 * 1000;
 let cache: { at: number; data: Promise<KoiosProposal[]> } | null = null;
 
 export function getProposals(): Promise<KoiosProposal[]> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
   const data = koiosGet<KoiosProposal[]>(
-    '/proposal_list?order=block_time.desc&select=block_time,proposal_tx_hash,proposal_index,proposal_type,deposit,expiration,meta_url,meta_hash,meta_json'
+    '/proposal_list?order=block_time.desc&select=block_time,proposal_tx_hash,proposal_index,proposal_type,deposit,expiration'
   );
   cache = { at: Date.now(), data };
   data.catch(() => { cache = null; });

@@ -1,7 +1,8 @@
 import Head from "next/head";
 import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
-import { BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, keepRelevant, Transaction, mConStr0 } from "@meshsdk/core";
+import { BrowserWallet, Wallet, MeshTxBuilder, keepRelevant, Transaction, mConStr0 } from "@meshsdk/core";
+import { createKoiosProvider } from '../lib/provider';
 import cbor from "cbor";
 
 const UnlockFeeRewardScript: any = { script: "" };
@@ -55,7 +56,7 @@ export default function UnlockPage() {
     }
     setIsTransactionLoading(true);
     try {
-      const koiosProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
+      const koiosProvider = createKoiosProvider();
 
       const txBuilder = new MeshTxBuilder({ fetcher: koiosProvider, verbose: true });
       const tx = new Transaction({ initiator: selectedWallet });

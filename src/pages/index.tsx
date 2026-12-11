@@ -1,7 +1,8 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useState, useEffect } from 'react';
-import { BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, hashDrepAnchor } from "@meshsdk/core";
+import { BrowserWallet, Wallet, MeshTxBuilder, hashDrepAnchor } from "@meshsdk/core";
+import { createKoiosProvider } from '../lib/provider';
 
 const ELRAULITO = 'drep_script1tu2ttdwdmvyrnhczd9segf5w7jr88qmdwam60szll5hnuyd8mz2';
 
@@ -182,7 +183,7 @@ export default function HomePage() {
         // if S3 not configured, silently continue without anchor
       }
 
-      const provider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
+      const provider = createKoiosProvider();
       const txBuilder = new MeshTxBuilder({ fetcher: provider, verbose: true });
       const changeAddress = await wallet.getChangeAddress();
       const utxos = await wallet.getUtxos();

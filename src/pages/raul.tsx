@@ -5,13 +5,13 @@ import {
   BrowserWallet,
   Wallet,
   MeshTxBuilder,
-  KoiosProvider,
   hashDrepAnchor,
   resolveScriptHashDRepId,
   resolveStakeKeyHash,
   mConStr0,
   keepRelevant,
 } from "@meshsdk/core";
+import { createKoiosProvider } from '../lib/provider';
 import cbor from "cbor";
 
 // Script DRep configuration
@@ -180,7 +180,7 @@ export default function RaulPage() {
     if (!nftRes.ok) throw new Error('Could not find auth NFT UTXO — check Koios availability');
     const { tx_hash: nftTxHash, tx_index: nftTxIndex } = await nftRes.json();
 
-    const provider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
+    const provider = createKoiosProvider();
     const txBuilder = new MeshTxBuilder({ fetcher: provider, verbose: true });
     const changeAddress = await wallet.getChangeAddress();
     const utxos = await wallet.getUtxos();

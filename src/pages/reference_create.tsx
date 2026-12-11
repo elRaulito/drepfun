@@ -1,7 +1,8 @@
 import Head from "next/head";
 import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
-import { Asset, BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, keepRelevant, Transaction, DRep, mConStr0, resolveScriptHashDRepId } from "@meshsdk/core";
+import { Asset, BrowserWallet, Wallet, MeshTxBuilder, keepRelevant, Transaction, DRep, mConStr0, resolveScriptHashDRepId } from "@meshsdk/core";
+import { createKoiosProvider } from '../lib/provider';
 import { blake2b } from "blakejs";
 import cbor from "cbor";
 
@@ -54,7 +55,7 @@ export default function VotePage() {
     }
     setIsTransactionLoading(true);
     try {
-      const koiosProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
+      const koiosProvider = createKoiosProvider();
 
       const txBuilder = new MeshTxBuilder({ fetcher: koiosProvider, verbose: true });
       const tx = new Transaction({ initiator: selectedWallet });

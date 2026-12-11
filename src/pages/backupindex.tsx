@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { CardanoWallet, MeshBadge } from "@meshsdk/react";
 import {
   BrowserWallet,
-  KoiosProvider,
   MeshTxBuilder,
   keepRelevant,
   hashDrepAnchor,
@@ -14,6 +13,7 @@ import {
   resolveScriptHashDRepId,
   resolveNativeScriptHash,resolveNativeScriptHex,resolveSlotNo  ,Transaction ,mConStr0
 } from "@meshsdk/core";
+import { createKoiosProvider } from '../lib/provider';
 
 import { blake2b  } from "blakejs";
 import cbor from "cbor";
@@ -233,7 +233,7 @@ export default function Home() {
       const anchorHash = await getMeshJsonHash(anchorUrl);
 
   
-      const blockchainProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!);
+      const blockchainProvider = createKoiosProvider();
   
       let txBuilder = new MeshTxBuilder({
         fetcher: blockchainProvider,
@@ -343,7 +343,7 @@ export default function Home() {
       console.log("hash")
       const utxos = await selectedWallet.getUtxos();
 
-      const blockchainProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!);
+      const blockchainProvider = createKoiosProvider();
 
       const txBuilder = new MeshTxBuilder({
         fetcher: blockchainProvider,

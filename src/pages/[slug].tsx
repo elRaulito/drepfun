@@ -1,7 +1,8 @@
 import Head from "next/head";
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, keepRelevant, Transaction, DRep } from "@meshsdk/core";
+import { BrowserWallet, Wallet, MeshTxBuilder, keepRelevant, Transaction, DRep } from "@meshsdk/core";
+import { createKoiosProvider } from '../lib/provider';
 
 export default function SlugPage() {
   const router = useRouter();
@@ -64,7 +65,7 @@ export default function SlugPage() {
 
     try {
       // Step 1: Set up the KoiosProvider and Transaction Builder
-      const koiosProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
+      const koiosProvider = createKoiosProvider();
 
       const txBuilder = new MeshTxBuilder({
         fetcher: koiosProvider,
