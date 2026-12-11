@@ -1,7 +1,7 @@
 import Head from "next/head";
 import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
-import { BrowserWallet, Wallet, MeshTxBuilder, MaestroProvider, keepRelevant, Transaction, mConStr0 } from "@meshsdk/core";
+import { BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, keepRelevant, Transaction, mConStr0 } from "@meshsdk/core";
 import cbor from "cbor";
 
 const UnlockFeeRewardScript: any = { script: "" };
@@ -55,13 +55,9 @@ export default function UnlockPage() {
     }
     setIsTransactionLoading(true);
     try {
-      const maestroProvider = new MaestroProvider({
-        network: "Mainnet",
-        apiKey: "3XP2KDVmZvUrcnxVjPE9R7ZMExzQMNI1",
-        turboSubmit: false
-      });
+      const koiosProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
 
-      const txBuilder = new MeshTxBuilder({ fetcher: maestroProvider, verbose: true });
+      const txBuilder = new MeshTxBuilder({ fetcher: koiosProvider, verbose: true });
       const tx = new Transaction({ initiator: selectedWallet });
 
       const changeAddress = await selectedWallet.getChangeAddress();

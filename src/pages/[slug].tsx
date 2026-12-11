@@ -1,7 +1,7 @@
 import Head from "next/head";
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { BrowserWallet, Wallet, MeshTxBuilder, MaestroProvider, keepRelevant, Transaction, DRep } from "@meshsdk/core";
+import { BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, keepRelevant, Transaction, DRep } from "@meshsdk/core";
 
 export default function SlugPage() {
   const router = useRouter();
@@ -63,15 +63,11 @@ export default function SlugPage() {
     setIsTransactionLoading(true);
 
     try {
-      // Step 1: Set up the MaestroProvider and Transaction Builder
-      const maestroProvider = new MaestroProvider({
-        network: "Mainnet",
-        apiKey: "3XP2KDVmZvUrcnxVjPE9R7ZMExzQMNI1",
-        turboSubmit: false
-      });
+      // Step 1: Set up the KoiosProvider and Transaction Builder
+      const koiosProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
 
       const txBuilder = new MeshTxBuilder({
-        fetcher: maestroProvider,
+        fetcher: koiosProvider,
         verbose: true
       });
 

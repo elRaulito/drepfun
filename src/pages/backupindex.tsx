@@ -12,8 +12,7 @@ import {
   NativeScript,
   serializeNativeScript,
   resolveScriptHashDRepId,
-  resolveNativeScriptHash,resolveNativeScriptHex,resolveSlotNo  ,Transaction ,mConStr0,
-  MaestroProvider
+  resolveNativeScriptHash,resolveNativeScriptHex,resolveSlotNo  ,Transaction ,mConStr0
 } from "@meshsdk/core";
 
 import { blake2b  } from "blakejs";
@@ -235,11 +234,10 @@ export default function Home() {
 
   
       const blockchainProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!);
-      let maestroProvide = new MaestroProvider({network:"Mainnet",apiKey:"3XP2KDVmZvUrcnxVjPE9R7ZMExzQMNI1",turboSubmit:false},)
   
       let txBuilder = new MeshTxBuilder({
-        fetcher: maestroProvide,
-        //evaluator: maestroProvide,
+        fetcher: blockchainProvider,
+        //evaluator: blockchainProvider,
         verbose:true
       });
   
