@@ -20,6 +20,33 @@ class KoiosProviderWithCostModels extends KoiosProvider {
   }
 }
 
+interface OgmiosScriptError { validator?: { index: number; purpose: string }; error?: { message?: string; data?: { validationError?: string } } }
+
+// Run the ledger's script evaluation (Ogmios via Koios) on an unsigned tx, so a tx that would fail
+// is caught before the wallet asks for a signature. Returns a readable error, or null if it passes.
+// If the evaluator itself is unreachable we don't block the vote — returns null and logs.
+export async function preflightEvaluate(txHex: string): Promise<string | null> {
+  let body: { result?: unknown; error?: { code: number; message: string; data?: unknown } };
+  try {
+    const r = await fetch(`${PROXY_PATH}/ogmios`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'evaluateTransaction', params: { transaction: { cbor: txHex } } }),
+    });
+    body = await r.json();
+  } catch (e) {
+    console.warn('Preflight evaluation unavailable, continuing without it:', e);
+    return null;
+  }
+  if (!body.error) return null;
+  const details = Array.isArray(body.error.data)
+    ? (body.error.data as OgmiosScriptError[]).map(d =>
+        `${d.validator?.purpose ?? 'script'} #${d.validator?.index ?? '?'}: ${d.error?.data?.validationError ?? d.error?.message ?? 'failed'}`
+      ).join('\n')
+    : JSON.stringify(body.error.data ?? '');
+  return `${body.error.message}\n${details}`.trim();
+}
+
 export function createKoiosProvider() {
   return new KoiosProviderWithCostModels(`${window.location.origin}${PROXY_PATH}`);
 }

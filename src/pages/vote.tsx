@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 import { BrowserWallet, Wallet, MeshTxBuilder, keepRelevant, Transaction, DRep, mConStr0, resolveScriptHashDRepId } from "@meshsdk/core";
-import { createKoiosProvider } from '../lib/provider';
+import { createKoiosProvider, preflightEvaluate } from '../lib/provider';
 import { blake2b } from "blakejs";
 import cbor from "cbor";
 
@@ -119,6 +119,10 @@ export default function VotePage() {
       .selectUtxosFrom(selectedUtxos)
 
       const unsignedTx = await txBuilder.complete();
+
+      // Dry-run the scripts against the ledger before asking the wallet to sign
+      const preflightError = await preflightEvaluate(unsignedTx);
+      if (preflightError) throw new Error(`Transaction would fail on-chain, not submitted:\n${preflightError}`);
       const signedTx = await selectedWallet.signTx(unsignedTx,true);
       const txHash = await selectedWallet.submitTx(signedTx);
 

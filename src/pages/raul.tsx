@@ -11,7 +11,7 @@ import {
   mConStr0,
   keepRelevant,
 } from "@meshsdk/core";
-import { createKoiosProvider } from '../lib/provider';
+import { createKoiosProvider, preflightEvaluate } from '../lib/provider';
 import cbor from "cbor";
 
 // Script DRep configuration
@@ -72,6 +72,50 @@ function proposalTotalWithdrawal(m: ProposalMeta | undefined): number {
     .reduce((s, w) => s + (w.withdrawalAmount ?? 0), 0);
 }
 
+interface Readiness {
+  checking: boolean;
+  problems: string[];
+}
+
+// Lovelace the vote tx draws from the wallet (fee + change), excluding the auth NFT UTXO
+const MIN_SPENDABLE_LOVELACE = 5_000_000;
+
+async function fetchAuthNftUtxo(): Promise<{ tx_hash: string; tx_index: number }> {
+  const r = await fetch(`/api/chain/nft-utxo?asset=${AUTH_NFT_ASSET}`);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data?.error ?? `Auth NFT lookup failed (HTTP ${r.status})`);
+  return data;
+}
+
+// Everything that can be checked without building a tx: run on connect and again right before
+// voting, so problems surface before rationale upload and the wallet signature prompt.
+async function checkReadiness(w: BrowserWallet): Promise<string[]> {
+  const problems: string[] = [];
+  const [stakeAddrs, collateral, utxos, nft] = await Promise.all([
+    w.getRewardAddresses().catch(() => [] as string[]),
+    w.getCollateral().catch(() => []),
+    w.getUtxos().catch(() => []),
+    fetchAuthNftUtxo().catch((e: Error) => e),
+  ]);
+
+  const isAdmin = stakeAddrs.some(addr => {
+    try { return resolveStakeKeyHash(addr) === REQUIRED_SIGNER; } catch { return false; }
+  });
+  if (!isAdmin) problems.push(`This wallet doesn't hold the admin key (${REQUIRED_SIGNER.slice(0, 10)}…), which the voting script requires to sign.`);
+
+  if (!collateral.length) problems.push('No collateral set in this wallet. Enable collateral (5 ADA) in your wallet settings.');
+
+  if (nft instanceof Error) problems.push(nft.message);
+
+  const spendable = utxos
+    .filter(u => !u.output.amount.some(a => a.unit === AUTH_NFT_ASSET))
+    .reduce((sum, u) => sum + Number(u.output.amount.find(a => a.unit === 'lovelace')?.quantity ?? 0), 0);
+  if (spendable < MIN_SPENDABLE_LOVELACE) {
+    problems.push(`Not enough ADA outside the auth NFT UTXO (need 5 ADA, have ${(spendable / 1e6).toFixed(2)}). The NFT UTXO can't be spent, so send some ADA to this wallet.`);
+  }
+  return problems;
+}
+
 interface VoteModal {
   proposal: Proposal;
   voteKind: 'Yes' | 'No' | 'Abstain';
@@ -89,6 +133,7 @@ export default function RaulPage() {
   const [rationale, setRationale] = useState('');
   const [isVoting, setIsVoting] = useState(false);
   const [txHashes, setTxHashes] = useState<Record<string, string>>({});
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [selectedVotes, setSelectedVotes] = useState<Map<string, 'Yes' | 'No' | 'Abstain'>>(new Map());
   const [isBatchVoting, setIsBatchVoting] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
@@ -156,6 +201,24 @@ export default function RaulPage() {
       .finally(() => setLoadingProposals(false));
   }, []);
 
+  const runReadinessCheck = async (w: BrowserWallet): Promise<string[]> => {
+    setReadiness(prev => ({ checking: true, problems: prev?.problems ?? [] }));
+    const problems = await checkReadiness(w);
+    setReadiness({ checking: false, problems });
+    return problems;
+  };
+
+  useEffect(() => {
+    if (wallet) runReadinessCheck(wallet);
+  }, [wallet]);
+
+  // Re-check right before voting; throws a readable error instead of failing at submit time
+  const ensureReady = async () => {
+    if (!wallet) throw new Error('Wallet not connected');
+    const problems = await runReadinessCheck(wallet);
+    if (problems.length) throw new Error('\n- ' + problems.join('\n- '));
+  };
+
   const connect = async () => {
     if (!walletId) return;
     try {
@@ -176,9 +239,7 @@ export default function RaulPage() {
     if (!wallet) throw new Error('Wallet not connected');
 
     // Dynamically look up the current UTXO holding the auth NFT
-    const nftRes = await fetch(`/api/chain/nft-utxo?asset=${AUTH_NFT_ASSET}`);
-    if (!nftRes.ok) throw new Error('Could not find auth NFT UTXO — check Koios availability');
-    const { tx_hash: nftTxHash, tx_index: nftTxIndex } = await nftRes.json();
+    const { tx_hash: nftTxHash, tx_index: nftTxIndex } = await fetchAuthNftUtxo();
 
     const provider = createKoiosProvider();
     const txBuilder = new MeshTxBuilder({ fetcher: provider, verbose: true });
@@ -232,6 +293,11 @@ export default function RaulPage() {
       .selectUtxosFrom(selectedUtxos);
 
     const unsignedTx = await txBuilder.complete();
+
+    // Dry-run the scripts against the ledger before asking the wallet to sign
+    const preflightError = await preflightEvaluate(unsignedTx);
+    if (preflightError) throw new Error(`Transaction would fail on-chain, not submitted:\n${preflightError}`);
+
     const signedTx = await wallet.signTx(unsignedTx, true);
     return wallet.submitTx(signedTx);
   };
@@ -264,6 +330,7 @@ export default function RaulPage() {
     setIsVoting(true);
     try {
       const { proposal, voteKind } = voteModal;
+      await ensureReady();
       const anchor = await uploadRationale(rationale, proposal.tx_hash, proposal.cert_index, voteKind);
       const txHash = await buildVoteTx([{ ...proposal, voteKind }], anchor);
       setTxHashes(prev => ({ ...prev, [`${proposal.tx_hash}_${proposal.cert_index}`]: txHash }));
@@ -290,6 +357,8 @@ export default function RaulPage() {
           cert_index: p.cert_index,
           voteKind: selectedVotes.get(`${p.tx_hash}_${p.cert_index}`)!,
         }));
+
+      await ensureReady();
 
       // Upload one rationale document covering all proposals in this batch
       let anchor: { anchorUrl: string; anchorDataHash: string } | undefined;
@@ -377,6 +446,33 @@ export default function RaulPage() {
         <p className="text-white/50 text-sm mb-8">
           Select proposals to batch vote, or click individual vote buttons.
         </p>
+
+        {/* Pre-vote readiness: surface problems before building/signing a tx */}
+        {isConnected && readiness && (
+          readiness.problems.length > 0 ? (
+            <div className="bg-red-500/10 border border-red-400/30 rounded-xl px-4 py-3 mb-6 text-sm">
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <span className="font-semibold text-red-300">Voting will fail until this is fixed</span>
+                <button
+                  onClick={() => wallet && runReadinessCheck(wallet)}
+                  disabled={readiness.checking}
+                  className="text-xs text-white/50 hover:text-white disabled:opacity-40"
+                >
+                  {readiness.checking ? 'Checking…' : 'Re-check'}
+                </button>
+              </div>
+              <ul className="list-disc pl-5 text-red-200/80 space-y-0.5">
+                {readiness.problems.map(p => <li key={p}>{p}</li>)}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-xs mb-6 text-white/50">
+              {readiness.checking
+                ? 'Checking wallet, collateral and auth NFT…'
+                : '✓ Ready to vote: admin key, collateral and auth NFT found'}
+            </p>
+          )
+        )}
 
         {/* Batch vote toolbar */}
         {selectedVotes.size > 0 && (
