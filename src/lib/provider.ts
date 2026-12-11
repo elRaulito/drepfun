@@ -8,11 +8,13 @@ class KoiosProviderWithCostModels extends KoiosProvider {
   async fetchCostModels(epoch?: number): Promise<number[][]> {
     const filter = epoch === undefined ? 'order=epoch_no.desc&limit=1' : `_epoch_no=${epoch}`;
     const token = process.env.NEXT_PUBLIC_KOIOS_TOKEN;
-    const r = await fetch(`${KOIOS_BASE}/epoch_params?${filter}&select=cost_models`, {
+    // Koios (PostgREST) can only order by a selected column, so epoch_no must be in select
+    const r = await fetch(`${KOIOS_BASE}/epoch_params?${filter}&select=epoch_no,cost_models`, {
       headers: token ? { authorization: `Bearer ${token}` } : {},
     });
     if (!r.ok) throw new Error(`Koios ${r.status}: ${await r.text()}`);
-    const [{ cost_models: c }] = await r.json();
+    const c = (await r.json())?.[0]?.cost_models;
+    if (!Array.isArray(c?.PlutusV3)) throw new Error('Koios returned no cost models');
     return [c.PlutusV1, c.PlutusV2, c.PlutusV3];
   }
 }
