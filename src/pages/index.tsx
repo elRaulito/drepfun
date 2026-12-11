@@ -1,7 +1,7 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useState, useEffect } from 'react';
-import { BrowserWallet, Wallet, MeshTxBuilder, BlockfrostProvider, hashDrepAnchor } from "@meshsdk/core";
+import { BrowserWallet, Wallet, MeshTxBuilder, KoiosProvider, hashDrepAnchor } from "@meshsdk/core";
 
 const ELRAULITO = 'drep_script1tu2ttdwdmvyrnhczd9segf5w7jr88qmdwam60szll5hnuyd8mz2';
 
@@ -90,7 +90,7 @@ export default function HomePage() {
 
   // Load proposals then fetch metadata in batches
   useEffect(() => {
-    fetch('/api/blockfrost/proposals')
+    fetch('/api/chain/proposals')
       .then(async r => {
         const data = await r.json();
         if (!r.ok) {
@@ -111,7 +111,7 @@ export default function HomePage() {
               batch.map(async p => {
                 const key = `${p.tx_hash}_${p.cert_index}`;
                 try {
-                  const r = await fetch(`/api/blockfrost/metadata?tx_hash=${p.tx_hash}&cert_index=${p.cert_index}`);
+                  const r = await fetch(`/api/chain/metadata?tx_hash=${p.tx_hash}&cert_index=${p.cert_index}`);
                   if (r.ok) {
                     const m = await r.json();
                     setMeta(prev => ({ ...prev, [key]: m }));
@@ -141,7 +141,7 @@ export default function HomePage() {
         const id: string | null = drepData?.dRepIDCip105 ?? drepData?.drepId ?? null;
         if (id) {
           setDrepId(id);
-          const r = await fetch(`/api/blockfrost/drep?drep_id=${encodeURIComponent(id)}`);
+          const r = await fetch(`/api/chain/drep?drep_id=${encodeURIComponent(id)}`);
           if (r.ok) setDrepInfo(await r.json());
         }
       } catch {
@@ -182,7 +182,7 @@ export default function HomePage() {
         // if S3 not configured, silently continue without anchor
       }
 
-      const provider = new BlockfrostProvider(process.env.NEXT_PUBLIC_BLOCKFROST_PROJECT_ID!);
+      const provider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
       const txBuilder = new MeshTxBuilder({ fetcher: provider, verbose: true });
       const changeAddress = await wallet.getChangeAddress();
       const utxos = await wallet.getUtxos();

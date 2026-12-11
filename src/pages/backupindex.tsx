@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { CardanoWallet, MeshBadge } from "@meshsdk/react";
 import {
   BrowserWallet,
-  BlockfrostProvider,
+  KoiosProvider,
   MeshTxBuilder,
   keepRelevant,
   hashDrepAnchor,
@@ -234,7 +234,7 @@ export default function Home() {
       const anchorHash = await getMeshJsonHash(anchorUrl);
 
   
-      const blockchainProvider = new BlockfrostProvider('mainnet5JnwhqGoyF2CyTjns9IRXFrqysfJeQZl');
+      const blockchainProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!);
       let maestroProvide = new MaestroProvider({network:"Mainnet",apiKey:"3XP2KDVmZvUrcnxVjPE9R7ZMExzQMNI1",turboSubmit:false},)
   
       let txBuilder = new MeshTxBuilder({
@@ -345,7 +345,7 @@ export default function Home() {
       console.log("hash")
       const utxos = await selectedWallet.getUtxos();
 
-      const blockchainProvider = new BlockfrostProvider('mainnet5JnwhqGoyF2CyTjns9IRXFrqysfJeQZl');
+      const blockchainProvider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!);
 
       const txBuilder = new MeshTxBuilder({
         fetcher: blockchainProvider,

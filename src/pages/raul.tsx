@@ -5,7 +5,7 @@ import {
   BrowserWallet,
   Wallet,
   MeshTxBuilder,
-  BlockfrostProvider,
+  KoiosProvider,
   hashDrepAnchor,
   resolveScriptHashDRepId,
   resolveStakeKeyHash,
@@ -131,7 +131,7 @@ export default function RaulPage() {
   }, []);
 
   useEffect(() => {
-    fetch('/api/blockfrost/proposals')
+    fetch('/api/chain/proposals')
       .then(r => r.json())
       .then((data: Proposal[]) => {
         if (!Array.isArray(data)) return;
@@ -144,7 +144,7 @@ export default function RaulPage() {
               slice.map(async p => {
                 const key = `${p.tx_hash}_${p.cert_index}`;
                 try {
-                  const r = await fetch(`/api/blockfrost/metadata?tx_hash=${p.tx_hash}&cert_index=${p.cert_index}`);
+                  const r = await fetch(`/api/chain/metadata?tx_hash=${p.tx_hash}&cert_index=${p.cert_index}`);
                   if (r.ok) { const m = await r.json(); setMeta(prev => ({ ...prev, [key]: m })); }
                 } catch {}
               })
@@ -176,11 +176,11 @@ export default function RaulPage() {
     if (!wallet) throw new Error('Wallet not connected');
 
     // Dynamically look up the current UTXO holding the auth NFT
-    const nftRes = await fetch(`/api/blockfrost/nft-utxo?asset=${AUTH_NFT_ASSET}`);
-    if (!nftRes.ok) throw new Error('Could not find auth NFT UTXO — check Blockfrost config');
+    const nftRes = await fetch(`/api/chain/nft-utxo?asset=${AUTH_NFT_ASSET}`);
+    if (!nftRes.ok) throw new Error('Could not find auth NFT UTXO — check Koios availability');
     const { tx_hash: nftTxHash, tx_index: nftTxIndex } = await nftRes.json();
 
-    const provider = new BlockfrostProvider(process.env.NEXT_PUBLIC_BLOCKFROST_PROJECT_ID!);
+    const provider = new KoiosProvider('api', process.env.NEXT_PUBLIC_KOIOS_TOKEN!); // token optional; public tier works without one
     const txBuilder = new MeshTxBuilder({ fetcher: provider, verbose: true });
     const changeAddress = await wallet.getChangeAddress();
     const utxos = await wallet.getUtxos();

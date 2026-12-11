@@ -108,7 +108,7 @@ export default function VotePage() {
       }
 
       // Dynamically look up the current UTXO holding the auth NFT
-      const nftRes = await fetch('/api/blockfrost/nft-utxo?asset=4523c5e21d409b81c95b45b0aea275b8ea1406e6cafea5583b9f8a5f000de14042756438383632');
+      const nftRes = await fetch('/api/chain/nft-utxo?asset=4523c5e21d409b81c95b45b0aea275b8ea1406e6cafea5583b9f8a5f000de14042756438383632');
       if (!nftRes.ok) throw new Error('Could not find auth NFT UTXO');
       const { tx_hash: nftTxHash, tx_index: nftTxIndex } = await nftRes.json();
 
